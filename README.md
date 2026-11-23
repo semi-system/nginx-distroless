@@ -111,3 +111,9 @@ curl -i localhost:8080/                                  # 200
 curl -i "localhost:8080/?q=<script>alert(1)</script>"    # 403 with IS_MS_ON=true, 200 without
 docker run --rm --entrypoint /bin/sh nginx-distroless    # must fail: no shell
 ```
+
+## CVE scanning
+
+These images are built on Baseless (`ID=baseless`), a distro Trivy does not recognize, so `trivy image` cannot match OS-package CVEs. CI uses it for secrets only and scans the real contents separately:
+
+- Statically linked components: the Dockerfile records every resolved source tag in `/usr/share/nginx/components.txt`; `scripts/nginx_sbom.py` turns it into a CycloneDX SBOM with CPEs scanned by pinned Grype (`--fail-on medium`). An unknown component fails the build. CPE matching can produce false positives; add `security/nginx.openvex.json` to suppress them.

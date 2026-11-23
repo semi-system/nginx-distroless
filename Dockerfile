@@ -40,13 +40,13 @@ WORKDIR /src
 
 # zlib (static)
 RUN TAG="$ZLIB_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/madler/zlib 'v[0-9]*'); \
-    echo "zlib=$TAG" && \
+    echo "zlib=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --branch "$TAG" https://github.com/madler/zlib && \
     cd zlib && ./configure --static && make -j"$(nproc)" && make install
 
 # pcre2 (static) — used by nginx and libmodsecurity
 RUN TAG="$PCRE2_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/PCRE2Project/pcre2 'pcre2-[0-9]*'); \
-    echo "pcre2=$TAG" && \
+    echo "pcre2=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --recursive --branch "$TAG" https://github.com/PCRE2Project/pcre2 && \
     cd pcre2 && ./autogen.sh && \
     ./configure --disable-shared --enable-static --enable-jit && \
@@ -54,12 +54,12 @@ RUN TAG="$PCRE2_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/PC
 
 # openssl (source only — nginx builds it statically itself via --with-openssl)
 RUN TAG="$OPENSSL_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/openssl/openssl 'openssl-[0-9]*'); \
-    echo "openssl=$TAG" && \
+    echo "openssl=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --branch "$TAG" https://github.com/openssl/openssl
 
 # libxml2 (static, cmake — autotools is being phased out upstream)
 RUN TAG="$LIBXML2_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/GNOME/libxml2 'v[0-9]*'); \
-    echo "libxml2=$TAG" && \
+    echo "libxml2=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --branch "$TAG" https://github.com/GNOME/libxml2 && \
     cmake -S libxml2 -B libxml2/build \
       -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
@@ -69,7 +69,7 @@ RUN TAG="$LIBXML2_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/
 
 # yajl (static; cmake names it libyajl_s.a — alias to libyajl.a for the linker)
 RUN TAG="$YAJL_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/lloyd/yajl '[0-9]*'); \
-    echo "yajl=$TAG" && \
+    echo "yajl=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --branch "$TAG" https://github.com/lloyd/yajl && \
     sed -i '/ADD_SUBDIRECTORY/{/(src)/!d}' yajl/CMakeLists.txt && \
     cmake -S yajl -B yajl/build -DCMAKE_BUILD_TYPE=Release \
@@ -79,7 +79,7 @@ RUN TAG="$YAJL_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/llo
 
 # libmodsecurity v3 (static)
 RUN TAG="$MODSEC_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/owasp-modsecurity/ModSecurity 'v[0-9]*'); \
-    echo "modsecurity=$TAG" && \
+    echo "modsecurity=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --recursive --branch "$TAG" https://github.com/owasp-modsecurity/ModSecurity && \
     cd ModSecurity && ./build.sh && \
     PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure \
@@ -91,14 +91,14 @@ RUN TAG="$MODSEC_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/o
 
 # ModSecurity-nginx connector + nginx itself (both from GitHub)
 RUN TAG="$MODSEC_NGINX_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/owasp-modsecurity/ModSecurity-nginx 'v[0-9]*'); \
-    echo "modsecurity-nginx=$TAG" && \
+    echo "modsecurity-nginx=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --branch "$TAG" https://github.com/owasp-modsecurity/ModSecurity-nginx && \
     # static link: libmodsecurity.a's own deps must come AFTER -lmodsecurity
     sed -i 's|-lmodsecurity|-lmodsecurity -lstdc++ -lxml2 -lyajl -lpcre2-8 -lm -lpthread|' \
       ModSecurity-nginx/config
 
 RUN TAG="$NGINX_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/nginx/nginx 'release-[0-9]*'); \
-    echo "nginx=$TAG" && \
+    echo "nginx=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --branch "$TAG" https://github.com/nginx/nginx && \
     cd nginx && \
     MODSECURITY_INC=/usr/local/modsecurity/include \
@@ -143,7 +143,7 @@ RUN TAG="$NGINX_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/ng
 
 # OWASP Core Rule Set
 RUN TAG="$CRS_TAG"; [ "$TAG" = latest ] && TAG=$(resolve https://github.com/coreruleset/coreruleset 'v[0-9]*'); \
-    echo "crs=$TAG" && \
+    echo "crs=$TAG" | tee -a /src/components.txt && \
     git clone --depth 1 --branch "$TAG" https://github.com/coreruleset/coreruleset /opt/crs && \
     cp /opt/crs/crs-setup.conf.example /opt/crs/crs-setup.conf
 
@@ -161,6 +161,8 @@ FROM ghcr.io/semi-system/baseless-static:latest
 
 COPY --from=build /usr/sbin/nginx /usr/sbin/nginx
 COPY --from=build /entrypoint /entrypoint
+# Resolved source tags of every statically linked component (read by CI for CVE scans).
+COPY --from=build /src/components.txt /usr/share/nginx/components.txt
 COPY --from=build /src/nginx/conf/mime.types /etc/nginx/mime.types
 COPY --from=build /src/ModSecurity/unicode.mapping /etc/nginx/unicode.mapping
 COPY --from=build /opt/crs/crs-setup.conf /etc/nginx/crs/crs-setup.conf
