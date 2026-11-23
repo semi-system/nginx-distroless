@@ -72,7 +72,7 @@ jobs:
           python3 scripts/nginx_sbom.py dist/components.txt -o dist/nginx.cdx.json
           vex=()
           if [ -f security/nginx.openvex.json ]; then vex=(--vex security/nginx.openvex.json); fi
-          .tools/bin/grype sbom:dist/nginx.cdx.json "${vex[@]}" --fail-on medium
+          .tools/bin/grype sbom:dist/nginx.cdx.json "${vex[@]}" --fail-on negligible
 
       - name: Login to GHCR
         if: github.ref == 'refs/heads/main'
