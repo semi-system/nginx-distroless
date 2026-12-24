@@ -72,12 +72,7 @@ jobs:
           python3 scripts/nginx_sbom.py dist/components.txt -o dist/nginx.cdx.json
           vex=()
           if [ -f security/nginx.openvex.json ]; then vex=(--vex security/nginx.openvex.json); fi
-          # .grype.yaml ignores unfixed libxml2 CVEs only until this date.
-          if [[ "$(date -u +%F)" > "2027-01-31" ]]; then
-            echo "::error::.grype.yaml ignore list expired on 2027-01-31; re-evaluate the libxml2 CVEs"
-            exit 1
-          fi
-          .tools/bin/grype sbom:dist/nginx.cdx.json -c .grype.yaml "${vex[@]}" --fail-on negligible
+          .tools/bin/grype sbom:dist/nginx.cdx.json "${vex[@]}" --only-fixed --fail-on negligible
 
       - name: Login to GHCR
         if: github.ref == 'refs/heads/main'

@@ -116,4 +116,4 @@ docker run --rm --entrypoint /bin/sh nginx-distroless    # must fail: no shell
 
 These images are built on Baseless (`ID=baseless`), a distro Trivy does not recognize, so `trivy image` cannot match OS-package CVEs. CI uses it for secrets only and scans the real contents separately:
 
-- Statically linked components: the Dockerfile records every resolved source tag in `/usr/share/nginx/components.txt`; `scripts/nginx_sbom.py` turns it into a CycloneDX SBOM with CPEs scanned by pinned Grype (`--fail-on negligible`, i.e. any severity). An unknown component fails the build. CPE matching can produce false positives; add `security/nginx.openvex.json` to suppress them.
+- Statically linked components: the Dockerfile records every resolved source tag in `/usr/share/nginx/components.txt`; `scripts/nginx_sbom.py` turns it into a CycloneDX SBOM with CPEs scanned by pinned Grype (`--only-fixed --fail-on negligible`, i.e. any severity, but only CVEs that have a fix). An unknown component fails the build. CPE matching can produce false positives; add `security/nginx.openvex.json` to suppress them.
